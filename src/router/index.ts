@@ -29,7 +29,7 @@ const routes: Array<RouteRecordRaw> = [
       },
       {
         path: 'home',
-        component: () => import('@/views/AddTransaction.vue')
+        component: () => import('@/views/TabsPage.vue')
       }
     ]
   }
