@@ -16,6 +16,17 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor': ['vue', '@ionic/vue', 'vue-router'],
+          'capacitor': ['@capacitor/core', '@capacitor-community/sqlite']
+        }
+      }
+    }
+  },
   test: {
     globals: true,
     environment: 'jsdom'

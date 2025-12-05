@@ -50,13 +50,13 @@
 
 <script setup lang="ts">
 import {
-    IonContent,
-    IonItem,
-    IonInput,
     IonButton,
-    IonToast,
+    IonContent,
+    IonInput,
+    IonItem,
     IonSelect,
     IonSelectOption,
+    IonToast,
 } from "@ionic/vue";
 
 import { addTransaction } from "@/services/DatabaseService";
@@ -74,19 +74,19 @@ const form = ref({
 const toastOpen = ref(false);
 
 async function saveEntry() {
-    // show toast immediately
     toastOpen.value = true;
 
-    // Run database insert in background
-    addTransaction({
-        name: form.value.name,
-        type: form.value.type,
-        amount: Number(form.value.amount)
-    })
-    .then(() => {
+    try {
+        await addTransaction({
+            name: form.value.name,
+            type: form.value.type,
+            amount: Number(form.value.amount)
+        });
+
         form.value = { name: "", type: "", amount: 0 };
-        router.push('/loan-info');
-    })
-    .catch(err => console.error("Insert failed", err));
+        router.push('/');
+    } catch (err) {
+        console.error("Insert failed", err);
+    }
 }
 </script>

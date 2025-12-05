@@ -1,43 +1,67 @@
-import { Capacitor } from "@capacitor/core";
 import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
+import { Capacitor } from "@capacitor/core";
 
 const sqlite = new SQLiteConnection(CapacitorSQLite);
 let db: any = null;
 
-// ⭐ INIT DB — Singleton connection
+// ⭐ INIT DB — Singleton connection with platform checks and error handling
 export const initDB = async () => {
-    if (db) return db; // <-- Prevent re-opening
+    if (db) return db; // keep singleton
 
-    // Enable Web mode
-    if (Capacitor.getPlatform() === "web") {
-        await sqlite.initWebStore();
-    }
+    try {
+        const platform = Capacitor.getPlatform();
 
-    db = await sqlite.createConnection(
-        "transactions_db",
-        false,
-        "no-encryption",
-        1,
-        false
-    );
+        if (platform === "web") {
+            // prepare the web store (IndexedDB under the hood)
+            await sqlite.initWebStore();
+        } else {
+            // for native platforms ensure connections are consistent
+            if (sqlite && typeof sqlite.checkConnectionsConsistency === 'function') {
+                await sqlite.checkConnectionsConsistency();
+            }
+        }
 
-    await db.open();
-
-    await db.execute(`
-        CREATE TABLE IF NOT EXISTS transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            type TEXT NOT NULL,
-            amount REAL NOT NULL
+        db = await sqlite.createConnection(
+            "transactions_db",
+            false,
+            "no-encryption",
+            1,
+            false
         );
-    `);
 
-     await db.run(
-        `INSERT INTO transactions (name, type, amount) VALUES (?, ?, ?)`,
-        ['Test', 'credit', 100]
-    );
+        await db.open();
+        console.log('Database opened on platform:', platform);
 
-    return db;
+        // create the table if not exists
+        await db.execute(`
+            CREATE TABLE IF NOT EXISTS transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL,
+                amount REAL NOT NULL
+            );
+        `);
+
+        // seed one test row only if table is empty (optional)
+        try {
+            const res = await db.query('SELECT COUNT(*) as c FROM transactions');
+            const count = (res.values && res.values[0] && res.values[0].c) || 0;
+            if (count === 0) {
+                await db.run(
+                    `INSERT INTO transactions (name, type, amount) VALUES (?, ?, ?)`,
+                    ['Test', 'credit', 100]
+                );
+            }
+        } catch (e) {
+            // ignore count errors (older plugin versions might differ), but keep table usable
+        }
+
+        return db;
+    } catch (err) {
+        // reset db to allow retries
+        db = null;
+        throw err;
+    }
 };
 
 // ⭐ CREATE
